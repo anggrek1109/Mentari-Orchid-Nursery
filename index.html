@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MENTARI ORCHID NURSERY</title>
+    <!-- Tailwind CSS CDN untuk styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts - Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .orchid-card {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .orchid-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .form-container {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out;
+        }
+        .form-container.open {
+            max-height: 1000px; /* Nilai besar agar form terbuka penuh */
+        }
+        /* Mengubah pratinjau gambar induk agar lebih fleksibel */
+        .image-preview-sm {
+            width: 100px;
+            height: auto;
+            object-fit: contain;
+        }
+        /* Styling tambahan untuk modal gambar */
+        .image-modal-content {
+            max-width: 90%;
+            max-height: 90vh;
+            border-radius: 1rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        }
+        .image-modal-close {
+            top: 1rem;
+            right: 1rem;
+            background-color: rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100 p-4 sm:p-8">
+
+    <!-- Kontainer utama -->
+    <div class="max-w-4xl mx-auto bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-6 sm:p-10">
+        
+        <!-- Header Aplikasi -->
+        <header class="mb-8">
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-center text-green-700 dark:text-green-500 mb-2">MENTARI ORCHID NURSERY</h1>
+            <p class="text-center text-gray-600 dark:text-gray-400">Pengembangan Anggrek dengan Kultur Jaringan</p>
+            <p id="user-status" class="text-center text-sm mt-2"></p>
+        </header>
+
+        <!-- Area Kontrol: Tombol Tambah dan Pencarian -->
+        <div class="flex flex-col sm:flex-row items-center justify-between mb-6 space-y-4 sm:space-y-0 sm:space-x-4">
+            <!-- Tombol ini sekarang selalu terlihat agar form bisa dibuka -->
+            <button id="add-orchid-btn" class="w-full sm:w-auto px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-full shadow-lg transition-colors">
+                + Tambah Anggrek Baru
+            </button>
+            <input type="text" id="search-input" placeholder="Cari anggrek (nama, spesies, jenis, atau induk)..." class="w-full sm:w-64 px-4 py-3 rounded-full border border-gray-300 dark:border-gray-600 focus:outline-none focus:ring-2 focus:ring-green-500">
+            <button id="sort-by-date-btn" class="w-full sm:w-auto px-6 py-3 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-800 dark:text-gray-200 font-semibold rounded-full shadow-lg transition-colors">
+                Urutkan berdasarkan Tanggal
+            </button>
+        </div>
+        
+        <!-- Pesan status pencarian -->
+        <div id="search-status" class="text-center text-sm mt-2 mb-4 text-gray-500 dark:text-gray-400"></div>
+
+        <!-- Form Tambah/Edit Anggrek (Awalnya Tersembunyi) -->
+        <div id="form-container" class="form-container mb-8">
+            <form id="orchid-form" class="bg-gray-50 dark:bg-gray-700 p-6 rounded-2xl shadow-inner">
+                <input type="hidden" id="orchid-id">
+                <h2 id="form-title" class="text-2xl font-bold mb-4">Tambah Anggrek Baru</h2>
+                
+                <div class="grid sm:grid-cols-2 gap-4 mb-4">
+                    <!-- 1. Nama Anggrek & URL foto Anggrek -->
+                    <div>
+                        <label for="name" class="block text-sm font-medium mb-1">Nama Anggrek</label>
+                        <input type="text" id="name" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                    </div>
+                    <div>
+                        <label for="imageUrl" class="block text-sm font-medium mb-1">URL Foto Anggrek</label>
+                        <input type="url" id="imageUrl" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600" placeholder="Contoh: https://placehold.co/400x300">
+                        <div id="image-preview" class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+                            <!-- Pratinjau gambar utama sekarang memiliki tinggi otomatis dan lebar 100% dari wadahnya -->
+                            <img id="preview-image-main" src="https://placehold.co/200x150/E5E7EB/6B7280?text=Pratinjau+Gambar" alt="Pratinjau Gambar" class="w-full h-auto max-h-40 object-contain rounded-xl">
+                        </div>
+                    </div>
+
+                    <!-- 2. Kategori Anggrek -->
+                    <div>
+                        <label for="species" class="block text-sm font-medium mb-1">Kategori Anggrek</label>
+                        <select id="species" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                            <option value="">-- Pilih Kategori Anggrek --</option>
+                            <option value="Spesies">Spesies</option>
+                            <option value="hibrida interspesifik">hibrida interspesifik</option>
+                            <option value="hibrida intraspesifik">hibrida intraspesifik</option>
+                            <option value="hibrida intergenik/multigenik">hibrida intergenik/multigenik</option>
+                        </select>
+                    </div>
+
+                    <!-- 3. Jenis Anggrek -->
+                    <div>
+                        <label for="orchidType" class="block text-sm font-medium mb-1">Jenis Anggrek</label>
+                        <select id="orchidType" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                            <option value="">-- Pilih Jenis Anggrek --</option>
+                            <option value="Phalaenopsis">Phalaenopsis</option>
+                            <option value="Vanda">Vanda</option>
+                            <option value="Bulbophyllum">Bulbophyllum</option>
+                            <option value="Paphiopedilum">Paphiopedilum</option>
+                            <option value="Dendrobium">Dendrobium</option>
+                            <option value="Grammatophyllum">Grammatophyllum</option>
+                            <option value="Coelogyne">Coelogyne</option>
+                            <option value="Liparis">Liparis</option>
+                        </select>
+                    </div>
+
+                    <!-- 4. Seed Parent -->
+                    <div>
+                        <label for="seedParent" class="block text-sm font-medium mb-1">Seed Parent (Induk Betina)</label>
+                        <input type="text" id="seedParent" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                    </div>
+
+                    <!-- 5. URL foto Anggrek Seed Parent -->
+                    <div>
+                        <label for="seedParentUrl" class="block text-sm font-medium mb-1">URL Foto Seed Parent</label>
+                        <input type="url" id="seedParentUrl" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600" placeholder="Contoh: https://placehold.co/100x100">
+                        <div class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+                            <!-- Pratinjau gambar induk sekarang memiliki lebar 100% dari wadahnya -->
+                            <img id="preview-image-seed" src="https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk" alt="Pratinjau Induk Betina" class="image-preview-sm rounded-xl">
+                        </div>
+                    </div>
+                    
+                    <!-- 6. Pollen Parent -->
+                    <div>
+                        <label for="pollenParent" class="block text-sm font-medium mb-1">Pollen Parent (Induk Jantan)</label>
+                        <input type="text" id="pollenParent" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                    </div>
+
+                    <!-- 7. URL foto Anggrek Pollen Parent -->
+                    <div>
+                        <label for="pollenParentUrl" class="block text-sm font-medium mb-1">URL Foto Pollen Parent</label>
+                        <input type="url" id="pollenParentUrl" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600" placeholder="Contoh: https://placehold.co/100x100">
+                        <div class="mt-2 text-center text-sm text-gray-500 dark:text-gray-400">
+                            <!-- Pratinjau gambar induk sekarang memiliki lebar 100% dari wadahnya -->
+                            <img id="preview-image-pollen" src="https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk" alt="Pratinjau Induk Jantan" class="image-preview-sm rounded-xl">
+                        </div>
+                    </div>
+                    
+                    <!-- 8. Tanggal Koleksi -->
+                    <div>
+                        <label for="date" class="block text-sm font-medium mb-1">Tanggal Koleksi</label>
+                        <input type="date" id="date" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                    </div>
+
+                    <!-- 9. Lokasi Penempatan -->
+                    <div>
+                        <label for="location" class="block text-sm font-medium mb-1">Lokasi Penempatan</label>
+                        <input type="text" id="location" required class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600">
+                    </div>
+                </div>
+                
+                <!-- 10. Catatan Tambahan -->
+                <div class="mb-6">
+                    <label for="notes" class="block text-sm font-medium mb-1">Catatan Tambahan</label>
+                    <textarea id="notes" rows="4" class="w-full px-4 py-2 border rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600" placeholder="Contoh: Terakhir disiram 2 hari yang lalu..."></textarea>
+                    
+                    <!-- Area untuk pesan status dan tombol Gemini API -->
+                    <div class="flex items-center space-x-2 mt-2">
+                         <button type="button" id="gemini-btn" class="px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white font-semibold rounded-full shadow-md transition-colors text-sm">✨ Generate Deskripsi & Perawatan</button>
+                         <span id="loading-status" class="text-xs text-gray-500 dark:text-gray-400 hidden">Memuat...</span>
+                    </div>
+                </div>
+                
+                <div class="flex justify-end space-x-4">
+                    <button type="button" id="cancel-btn" class="px-6 py-3 border border-gray-300 dark:border-gray-600 rounded-full text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors">Batal</button>
+                    <button type="submit" id="submit-btn" class="px-6 py-3 bg-green-600 hover:bg-green-700 text-white font-semibold rounded-full shadow-md transition-colors">Simpan Anggrek</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Area Daftar Anggrek -->
+        <div id="orchid-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- Kartu-kartu anggrek akan di-render di sini oleh JavaScript -->
+        </div>
+
+    </div>
+
+    <!-- Modal untuk menampilkan gambar yang diperbesar -->
+    <div id="image-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 cursor-pointer">
+        <div class="relative w-full h-full flex items-center justify-center" id="modal-content-wrapper">
+            <!-- Tambahkan tombol tutup di dalam wrapper agar berada di atas gambar -->
+            <button id="modal-close-btn" class="image-modal-close absolute z-10 px-4 py-2 rounded-full text-white font-bold transition-all hover:bg-white/50">
+                Tutup
+            </button>
+            <img id="modal-image" src="" alt="Gambar Anggrek Diperbesar" class="image-modal-content object-contain">
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getFirestore, collection, onSnapshot, doc, getDoc, setDoc, deleteDoc, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInWithCustomToken, onAuthStateChanged, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- DOM Element References ---
+            const addBtn = document.getElementById('add-orchid-btn');
+            const sortBtn = document.getElementById('sort-by-date-btn');
+            const formContainer = document.getElementById('form-container');
+            const orchidForm = document.getElementById('orchid-form');
+            const cancelBtn = document.getElementById('cancel-btn');
+            const submitBtn = document.getElementById('submit-btn');
+            const orchidList = document.getElementById('orchid-list');
+            const searchInput = document.getElementById('search-input');
+            const searchStatus = document.getElementById('search-status'); // Elemen status pencarian baru
+            const formTitle = document.getElementById('form-title');
+            const imageUrlInput = document.getElementById('imageUrl');
+            const seedParentUrlInput = document.getElementById('seedParentUrl');
+            const pollenParentUrlInput = document.getElementById('pollenParentUrl');
+            const imagePreviewMain = document.getElementById('preview-image-main');
+            const imagePreviewSeed = document.getElementById('preview-image-seed');
+            const imagePreviewPollen = document.getElementById('preview-image-pollen');
+            const userStatus = document.getElementById('user-status');
+            
+            // Elemen baru untuk fitur Gemini API
+            const geminiBtn = document.getElementById('gemini-btn');
+            const notesTextarea = document.getElementById('notes');
+            const loadingStatus = document.getElementById('loading-status');
+
+            // --- Elemen Modal Gambar Baru ---
+            const imageModal = document.getElementById('image-modal');
+            const modalImage = document.getElementById('modal-image');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            // --- State and Data Management ---
+            let orchids = [];
+            let isEditing = false;
+            let currentOrchidId = null;
+            let db;
+            let auth;
+            let userId;
+            let isAdmin = false;
+
+            // --- Inisialisasi Firebase ---
+            try {
+                // Periksa apakah konfigurasi Firebase tersedia
+                if (typeof __firebase_config === 'undefined') {
+                    userStatus.textContent = "Error: Konfigurasi Firebase tidak ditemukan. Silakan coba muat ulang halaman.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                // Menampilkan pesan error yang lebih spesifik
+                userStatus.textContent = "Gagal menginisialisasi Firebase. Mungkin ada masalah dengan konfigurasi. Silakan coba lagi.";
+                userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                return;
+            }
+
+            // --- Authentication and Data Setup ---
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    isAdmin = (typeof __initial_auth_token !== 'undefined');
+                    
+                    if (isAdmin) {
+                        userStatus.textContent = "Anda masuk sebagai Admin. Anda bisa menambah, mengubah, dan menghapus anggrek.";
+                        userStatus.className = "text-center text-sm mt-2 text-green-600 dark:text-green-400";
+                    } else {
+                        userStatus.textContent = `Anda masuk sebagai pengguna umum. User ID: ${userId}. Anda hanya bisa melihat data.`;
+                        userStatus.className = "text-center text-sm mt-2 text-gray-500 dark:text-gray-400";
+                    }
+                    
+                    // Muat data setelah otentikasi berhasil
+                    loadOrchids();
+
+                } else {
+                    console.log("No user signed in. Signing in with custom token or anonymously.");
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined') {
+                            await signInWithCustomToken(auth, __initial_auth_token);
+                        } else {
+                            await signInAnonymously(auth);
+                        }
+                    } catch (error) {
+                        console.error("Sign-in failed:", error);
+                        userStatus.textContent = "Gagal masuk. Silakan coba lagi.";
+                        userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                    }
+                }
+            });
+
+            // --- Fungsi untuk Memuat Data dari Firestore ---
+            const loadOrchids = () => {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const publicCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'orchids');
+                
+                // Mendengarkan perubahan data secara real-time
+                onSnapshot(publicCollectionRef, (snapshot) => {
+                    const fetchedOrchids = [];
+                    snapshot.forEach(doc => {
+                        fetchedOrchids.push({ id: doc.id, ...doc.data() });
+                    });
+                    orchids = fetchedOrchids;
+                    renderOrchids(orchids);
+                    updateSearchStatus(orchids.length);
+                }, (error) => {
+                    console.error("Error fetching data:", error);
+                    // Ganti alert dengan pesan di UI atau log
+                    userStatus.textContent = "Terjadi kesalahan saat memuat data. Silakan refresh halaman.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                });
+            };
+            
+            // --- Fungsi untuk memperbarui status pencarian
+            const updateSearchStatus = (count) => {
+                if (count === 0 && searchInput.value.length > 0) {
+                    searchStatus.textContent = `Tidak ada anggrek yang ditemukan untuk "${searchInput.value}".`;
+                } else if (searchInput.value.length > 0) {
+                    searchStatus.textContent = `${count} anggrek ditemukan.`;
+                } else {
+                    searchStatus.textContent = '';
+                }
+            };
+
+
+            // --- Fungsi untuk Merender Kartu Anggrek ---
+            const renderOrchids = (orchidsToRender) => {
+                orchidList.innerHTML = '';
+                
+                if (orchidsToRender.length === 0) {
+                    // Tampilkan pesan jika tidak ada anggrek yang ditemukan
+                    orchidList.innerHTML = '<p class="text-center text-gray-500 dark:text-gray-400 col-span-full">Tidak ada anggrek yang ditemukan.</p>';
+                    return;
+                }
+
+                orchidsToRender.forEach(orchid => {
+                    const card = document.createElement('div');
+                    card.className = 'orchid-card bg-white dark:bg-gray-700 p-6 rounded-2xl shadow-md flex flex-col justify-between';
+                    
+                    let cardContent = `
+                        <div>
+                            <!-- Tambahkan event listener ke gambar utama untuk memicu modal -->
+                            <img src="${orchid.imageUrl}" alt="${orchid.name}" onerror="this.onerror=null;this.src='https://placehold.co/400x300/E5E7EB/6B7280?text=Gambar+Tidak+Tersedia';" class="zoomable-image w-full h-auto object-contain rounded-xl mb-4 cursor-pointer">
+                            <h3 class="text-2xl font-bold mb-1">${orchid.name}</h3>
+                            <p class="text-gray-600 dark:text-gray-400 text-sm mb-2">Kategori: <span class="font-semibold text-green-700 dark:text-green-500">${orchid.species}</span></p>
+                            <p class="text-gray-600 dark:text-gray-400 text-sm mb-2">Jenis: <span class="font-semibold text-green-700 dark:text-green-500">${orchid.orchidType || 'Tidak Diketahui'}</span></p>
+                            
+                            <!-- Tampilkan Seed Parent dan gambarnya -->
+                            <div class="flex items-center space-x-2 mb-1">
+                                <img src="${orchid.seedParentUrl || 'https://placehold.co/50x50/E5E7EB/6B7280?text=?'}" alt="Seed Parent" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/50x50/E5E7EB/6B7280?text=?';">
+                                <p class="text-gray-600 dark:text-gray-400 text-sm">Seed Parent: <span class="font-semibold">${orchid.seedParent || 'Tidak Diketahui'}</span></p>
+                            </div>
+                            
+                            <!-- Tampilkan Pollen Parent dan gambarnya -->
+                            <div class="flex items-center space-x-2 mb-4">
+                                <img src="${orchid.pollenParentUrl || 'https://placehold.co/50x50/E5E7EB/6B7280?text=?'}" alt="Pollen Parent" class="w-8 h-8 rounded-full object-cover" onerror="this.onerror=null;this.src='https://placehold.co/50x50/E5E7EB/6B7280?text=?';">
+                                <p class="text-gray-600 dark:text-gray-400 text-sm">Pollen Parent: <span class="font-semibold">${orchid.pollenParent || 'Tidak Diketahui'}</span></p>
+                            </div>
+                            
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 text-sm mb-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h.01M16 11h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                                <span>${new Date(orchid.date).toLocaleDateString('id-ID')}</span>
+                            </div>
+                            <div class="flex items-center text-gray-500 dark:text-gray-400 text-sm mb-4">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                                <span>${orchid.location}</span>
+                            </div>
+                            <p class="text-gray-700 dark:text-gray-200 text-sm italic">${orchid.notes || 'Tidak ada catatan.'}</p>
+                        </div>
+                    `;
+
+                    // Tambahkan tombol edit/hapus hanya jika user adalah admin
+                    if (isAdmin) {
+                        cardContent += `
+                            <div class="flex justify-end mt-4 space-x-2">
+                                <button class="edit-btn px-3 py-1 text-xs bg-blue-500 hover:bg-blue-600 text-white rounded-full transition-colors" data-id="${orchid.id}">Ubah</button>
+                                <button class="delete-btn px-3 py-1 text-xs bg-red-500 hover:bg-red-600 text-white rounded-full transition-colors" data-id="${orchid.id}">Hapus</button>
+                            </div>
+                        `;
+                    }
+                    
+                    card.innerHTML = cardContent;
+                    orchidList.appendChild(card);
+                });
+                
+                // Tambahkan event listener untuk tombol hapus dan ubah hanya jika admin
+                if (isAdmin) {
+                    document.querySelectorAll('.delete-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const id = e.target.dataset.id;
+                            // Ubah konfirmasi menjadi modal kustom
+                            showCustomConfirm('Apakah Anda yakin ingin menghapus anggrek ini?', () => {
+                                deleteOrchid(id);
+                            });
+                        });
+                    });
+
+                    document.querySelectorAll('.edit-btn').forEach(btn => {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            const id = e.target.dataset.id;
+                            editOrchid(id);
+                        });
+                    });
+                }
+
+                // Tambahkan event listener untuk gambar yang bisa diperbesar
+                document.querySelectorAll('.zoomable-image').forEach(image => {
+                    image.addEventListener('click', (e) => {
+                        const imageUrl = e.target.src;
+                        openImageModal(imageUrl);
+                    });
+                });
+            };
+            
+            // --- Fungsi Modal Gambar (Baru) ---
+            const openImageModal = (imageUrl) => {
+                modalImage.src = imageUrl;
+                imageModal.classList.remove('hidden');
+            };
+
+            const closeImageModal = () => {
+                imageModal.classList.add('hidden');
+            };
+            
+            // Tutup modal saat tombol tutup diklik
+            modalCloseBtn.addEventListener('click', closeImageModal);
+            
+            // Tutup modal saat area di luar gambar diklik
+            imageModal.addEventListener('click', (e) => {
+                if (e.target === imageModal) {
+                    closeImageModal();
+                }
+            });
+            
+            // Tambahkan fungsi untuk modal konfirmasi kustom
+            const showCustomConfirm = (message, onConfirm) => {
+                const modal = document.createElement('div');
+                modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75';
+                modal.innerHTML = `
+                    <div class="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-lg w-full max-w-sm">
+                        <p class="text-lg font-semibold mb-4">${message}</p>
+                        <div class="flex justify-end space-x-4">
+                            <button id="cancel-custom-btn" class="px-4 py-2 bg-gray-200 dark:bg-gray-700 rounded-full text-gray-800 dark:text-gray-200">Batal</button>
+                            <button id="confirm-custom-btn" class="px-4 py-2 bg-red-500 rounded-full text-white">Hapus</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+
+                document.getElementById('cancel-custom-btn').addEventListener('click', () => {
+                    modal.remove();
+                });
+
+                document.getElementById('confirm-custom-btn').addEventListener('click', () => {
+                    onConfirm();
+                    modal.remove();
+                });
+            };
+
+            // --- Fungsi untuk Menampilkan/Menyembunyikan Form ---
+            const toggleForm = (show) => {
+                if (show) {
+                    formContainer.classList.add('open');
+                } else {
+                    formContainer.classList.remove('open');
+                    orchidForm.reset();
+                    isEditing = false;
+                    currentOrchidId = null;
+                    formTitle.textContent = 'Tambah Anggrek Baru';
+                    // Reset pratinjau gambar saat formulir ditutup
+                    imagePreviewMain.src = 'https://placehold.co/200x150/E5E7EB/6B7280?text=Pratinjau+Gambar';
+                    imagePreviewSeed.src = 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+                    imagePreviewPollen.src = 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+                }
+            };
+
+            // --- Fungsi CRUD untuk Firebase Firestore ---
+            const addOrchid = async (orchidData) => {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const publicCollectionRef = collection(db, 'artifacts', appId, 'public', 'data', 'orchids');
+                try {
+                    // PERBAIKAN: Mengganti setDoc dengan addDoc untuk menambahkan dokumen baru
+                    await addDoc(publicCollectionRef, orchidData);
+                    console.log("Anggrek berhasil ditambahkan!");
+                } catch (e) {
+                    console.error("Error adding document: ", e);
+                    userStatus.textContent = "Gagal menambahkan anggrek. Silakan coba lagi.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                }
+            };
+
+            const updateOrchid = async (id, updatedData) => {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'orchids', id);
+                try {
+                    await setDoc(docRef, updatedData, { merge: true });
+                    console.log("Anggrek berhasil diperbarui!");
+                } catch (e) {
+                    console.error("Error updating document: ", e);
+                    userStatus.textContent = "Gagal memperbarui anggrek. Silakan coba lagi.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                }
+            };
+
+            const deleteOrchid = async (id) => {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'orchids', id);
+                try {
+                    await deleteDoc(docRef);
+                    console.log("Anggrek berhasil dihapus!");
+                } catch (e) {
+                    console.error("Error removing document: ", e);
+                    userStatus.textContent = "Gagal menghapus anggrek. Silakan coba lagi.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                }
+            };
+            
+            const editOrchid = async (id) => {
+                const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'orchids', id);
+                try {
+                    const docSnap = await getDoc(docRef);
+                    if (docSnap.exists()) {
+                        const orchidToEdit = docSnap.data();
+                        formTitle.textContent = 'Ubah Detail Anggrek';
+                        document.getElementById('name').value = orchidToEdit.name;
+                        document.getElementById('species').value = orchidToEdit.species;
+                        document.getElementById('orchidType').value = orchidToEdit.orchidType;
+                        document.getElementById('seedParent').value = orchidToEdit.seedParent;
+                        document.getElementById('pollenParent').value = orchidToEdit.pollenParent;
+                        document.getElementById('seedParentUrl').value = orchidToEdit.seedParentUrl || '';
+                        document.getElementById('pollenParentUrl').value = orchidToEdit.pollenParentUrl || '';
+                        document.getElementById('date').value = orchidToEdit.date;
+                        document.getElementById('location').value = orchidToEdit.location;
+                        document.getElementById('imageUrl').value = orchidToEdit.imageUrl;
+                        document.getElementById('notes').value = orchidToEdit.notes;
+                        
+                        imagePreviewMain.src = orchidToEdit.imageUrl || 'https://placehold.co/200x150/E5E7EB/6B7280?text=Pratinjau+Gambar';
+                        imagePreviewSeed.src = orchidToEdit.seedParentUrl || 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+                        imagePreviewPollen.src = orchidToEdit.pollenParentUrl || 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+
+                        isEditing = true;
+                        currentOrchidId = id;
+                        toggleForm(true);
+                    } else {
+                        console.log("No such document!");
+                        userStatus.textContent = "Anggrek tidak ditemukan!";
+                        userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                    }
+                } catch (e) {
+                    console.error("Error getting document:", e);
+                    userStatus.textContent = "Gagal memuat detail anggrek.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                }
+            };
+            
+            // --- Fungsi Gemini API untuk menghasilkan konten ---
+            const generateOrchidContent = async () => {
+                const orchidName = document.getElementById('name').value;
+                const orchidType = document.getElementById('orchidType').value;
+                
+                // Validasi input
+                if (!orchidName || !orchidType) {
+                    userStatus.textContent = "Mohon isi Nama Anggrek dan Jenis Anggrek terlebih dahulu untuk menghasilkan konten.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                    return;
+                }
+                
+                // Tampilkan status memuat
+                loadingStatus.classList.remove('hidden');
+                geminiBtn.disabled = true;
+                notesTextarea.placeholder = 'Sedang menghasilkan konten...';
+                
+                const prompt = `Berikan deskripsi singkat dan instruksi perawatan dasar untuk anggrek dengan nama "${orchidName}" dan jenis "${orchidType}". Sertakan detail tentang kebutuhan cahaya, air, dan suhu. Format jawabannya sebagai JSON dengan properti 'deskripsi' dan 'perawatan'.`;
+                
+                const chatHistory = [];
+                chatHistory.push({ role: "user", parts: [{ text: prompt }] });
+                
+                const payload = {
+                    contents: chatHistory,
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                "deskripsi": { "type": "STRING" },
+                                "perawatan": { "type": "STRING" }
+                            },
+                            "propertyOrdering": ["deskripsi", "perawatan"]
+                        }
+                    }
+                };
+                
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                
+                try {
+                    let response;
+                    let retries = 0;
+                    const maxRetries = 5;
+                    while (retries < maxRetries) {
+                        response = await fetch(apiUrl, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+                        
+                        if (response.status !== 429) {
+                            break;
+                        }
+                        retries++;
+                        const delay = Math.pow(2, retries) * 1000;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                    
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    
+                    const result = await response.json();
+                    
+                    if (result.candidates && result.candidates.length > 0 && result.candidates[0].content) {
+                        const json = result.candidates[0].content.parts[0].text;
+                        const parsedJson = JSON.parse(json);
+                        
+                        const deskripsi = parsedJson.deskripsi;
+                        const perawatan = parsedJson.perawatan;
+                        
+                        notesTextarea.value = `Deskripsi:\n${deskripsi}\n\nPerawatan:\n${perawatan}`;
+                    } else {
+                        notesTextarea.value = "Maaf, gagal menghasilkan konten. Coba lagi.";
+                    }
+                } catch (e) {
+                    console.error("Error calling Gemini API:", e);
+                    notesTextarea.value = "Terjadi kesalahan saat menghubungi API. Coba lagi nanti.";
+                } finally {
+                    // Sembunyikan status memuat dan aktifkan kembali tombol
+                    loadingStatus.classList.add('hidden');
+                    geminiBtn.disabled = false;
+                    notesTextarea.placeholder = 'Contoh: Terakhir disiram 2 hari yang lalu...';
+                }
+            };
+
+            // --- Event Listeners ---
+            addBtn.addEventListener('click', () => {
+                toggleForm(true);
+            });
+
+            cancelBtn.addEventListener('click', () => {
+                toggleForm(false);
+            });
+            
+            // Perbarui pratinjau gambar secara real-time saat pengguna mengetik URL
+            imageUrlInput.addEventListener('input', (e) => {
+                const url = e.target.value;
+                imagePreviewMain.src = url || 'https://placehold.co/200x150/E5E7EB/6B7280?text=Pratinjau+Gambar';
+            });
+            
+            seedParentUrlInput.addEventListener('input', (e) => {
+                const url = e.target.value;
+                imagePreviewSeed.src = url || 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+            });
+
+            pollenParentUrlInput.addEventListener('input', (e) => {
+                const url = e.target.value;
+                imagePreviewPollen.src = url || 'https://placehold.co/100x100/E5E7EB/6B7280?text=Pratinjau+Induk';
+            });
+            
+            orchidForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                
+                // Pastikan hanya admin yang bisa menyimpan data
+                if (!isAdmin) {
+                    userStatus.textContent = "Anda tidak memiliki izin untuk menyimpan data. Fitur ini hanya untuk Admin.";
+                    userStatus.className = "text-center text-sm mt-2 text-red-600 dark:text-red-400";
+                    return;
+                }
+
+                const orchidData = {
+                    name: document.getElementById('name').value,
+                    species: document.getElementById('species').value,
+                    orchidType: document.getElementById('orchidType').value,
+                    seedParent: document.getElementById('seedParent').value,
+                    pollenParent: document.getElementById('pollenParent').value,
+                    seedParentUrl: document.getElementById('seedParentUrl').value,
+                    pollenParentUrl: document.getElementById('pollenParentUrl').value,
+                    date: document.getElementById('date').value,
+                    location: document.getElementById('location').value,
+                    imageUrl: document.getElementById('imageUrl').value,
+                    notes: document.getElementById('notes').value
+                };
+
+                if (isEditing) {
+                    updateOrchid(currentOrchidId, orchidData);
+                } else {
+                    addOrchid(orchidData);
+                }
+                
+                toggleForm(false);
+            });
+
+            // --- Event Listener untuk Pencarian Real-time ---
+            searchInput.addEventListener('input', (e) => {
+                const searchTerm = e.target.value.toLowerCase();
+                
+                // Logika pencarian: memfilter data anggrek berdasarkan kriteria
+                const filteredOrchids = orchids.filter(orchid => {
+                    const nameMatch = (orchid.name || '').toLowerCase().includes(searchTerm);
+                    const speciesMatch = (orchid.species || '').toLowerCase().includes(searchTerm);
+                    const typeMatch = (orchid.orchidType || '').toLowerCase().includes(searchTerm);
+                    const seedParentMatch = (orchid.seedParent || '').toLowerCase().includes(searchTerm);
+                    const pollenParentMatch = (orchid.pollenParent || '').toLowerCase().includes(searchTerm);
+                    
+                    // Mengembalikan true jika salah satu kriteria cocok
+                    return nameMatch || speciesMatch || typeMatch || seedParentMatch || pollenParentMatch;
+                });
+                
+                // Render anggrek yang difilter
+                renderOrchids(filteredOrchids);
+                updateSearchStatus(filteredOrchids.length);
+            });
+            
+            // Tambahkan event listener untuk tombol Gemini API
+            geminiBtn.addEventListener('click', generateOrchidContent);
+
+            // --- Fungsi Pengurutan (Baru) ---
+            sortBtn.addEventListener('click', () => {
+                // Urutkan data anggrek berdasarkan tanggal secara descending (terbaru di atas)
+                const sortedOrchids = [...orchids].sort((a, b) => {
+                    return new Date(b.date) - new Date(a.date);
+                });
+                renderOrchids(sortedOrchids);
+            });
+        });
+    </script>
+</body>
+</html>
